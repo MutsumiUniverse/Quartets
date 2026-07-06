@@ -15,7 +15,7 @@ use async_tungstenite::tungstenite::Message;
 use bililive::{Operation, Packet, Protocol};
 use flate2::read::ZlibDecoder;
 use flume::Sender;
-use futures::{SinkExt, StreamExt};
+use futures::StreamExt;
 use serde_json::{Value, json};
 
 pub struct LiveDanmaku {

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use async_tungstenite::tungstenite::Message;
 use flume::Sender;
-use futures::{SinkExt, StreamExt};
+use futures::StreamExt;
 
 use super::LiveDanmaku;
 
@@ -265,14 +265,14 @@ async fn connect_once(
     let (mut ws_write, mut ws_read) = ws.split();
 
     ws_write
-        .send(Message::Binary(build_packet(&format!(
-            "type@=loginreq/roomid@={rid}/"
-        ))))
+        .send(Message::Binary(
+            build_packet(&format!("type@=loginreq/roomid@={rid}/")).into(),
+        ))
         .await?;
     ws_write
-        .send(Message::Binary(build_packet(&format!(
-            "type@=joingroup/rid@={rid}/gid@=1/"
-        ))))
+        .send(Message::Binary(
+            build_packet(&format!("type@=joingroup/rid@={rid}/gid@=1/")).into(),
+        ))
         .await?;
 
     let mut heartbeat = tokio::time::interval(Duration::from_secs(20));
@@ -281,7 +281,7 @@ async fn connect_once(
     while stop.load(Ordering::Relaxed) {
         tokio::select! {
             _ = heartbeat.tick() => {
-                ws_write.send(Message::Binary(HEARTBEAT.to_vec())).await?;
+                ws_write.send(Message::Binary(HEARTBEAT.to_vec().into())).await?;
             }
             msg = ws_read.next() => {
                 let Some(msg) = msg else { return Ok(false) };
