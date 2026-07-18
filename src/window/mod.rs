@@ -59,7 +59,6 @@ mod imp {
                 "ytdl-raw-options",
                 "cookies-from-browser=firefox".to_string(),
             );
-
             let obj = self.obj();
 
             let place_holder_status = PlaceHolderStatus::new();
@@ -84,10 +83,9 @@ mod imp {
                     if let Some(stop) = imp.danmaku_stop.take() {
                         stop.store(false, Ordering::Relaxed);
                     }
+                    imp.player.clear_danmaku();
 
                     if let Some(rid) = parse_douyu_room_id(&url) {
-                        imp.player.danmakw().load_danmaku(vec![]);
-
                         let (stream_tx, stream_rx) =
                             flume::bounded::<Result<(String, String), String>>(1);
                         let rid_thread = rid.clone();
@@ -127,13 +125,14 @@ mod imp {
                                 .subtitle(url)
                                 .build();
                             imp.player.play(&params);
+                            imp.player.begin_live_danmaku();
 
                             let stop = Arc::new(AtomicBool::new(true));
                             let (dm_tx, dm_rx) = flume::unbounded::<LiveDanmaku>();
                             spawn_douyu_live_danmaku(real_rid, dm_tx, Arc::clone(&stop));
                             imp.danmaku_stop.replace(Some(stop));
 
-                            let danmakw = imp.player.danmakw();
+                            let player = imp.player.get();
                             glib::spawn_future_local(async move {
                                 while let Ok(dm) = dm_rx.recv_async().await {
                                     let color = Color {
@@ -142,7 +141,11 @@ mod imp {
                                         b: (dm.color & 0xFF) as u8,
                                         a: 255,
                                     };
-                                    danmakw.add_danmaku_full(&dm.text, color, DanmakuMode::Scroll);
+                                    player.add_live_danmaku_full(
+                                        &dm.text,
+                                        color,
+                                        DanmakuMode::Scroll,
+                                    );
                                 }
                             });
                         });
@@ -156,8 +159,7 @@ mod imp {
                     imp.player.play(&params);
 
                     if let Some(room_id) = parse_bilibili_live_room_id(&url) {
-                        // Clear danmaku loaded from any previous non-live video
-                        imp.player.danmakw().load_danmaku(vec![]);
+                        imp.player.begin_live_danmaku();
 
                         let stop = Arc::new(AtomicBool::new(true));
                         let (tx, rx) = flume::unbounded::<LiveDanmaku>();
@@ -166,7 +168,7 @@ mod imp {
 
                         imp.danmaku_stop.replace(Some(stop));
 
-                        let danmakw = imp.player.danmakw();
+                        let player = imp.player.get();
                         glib::spawn_future_local(async move {
                             while let Ok(dm) = rx.recv_async().await {
                                 let color = Color {
@@ -175,7 +177,7 @@ mod imp {
                                     b: (dm.color & 0xFF) as u8,
                                     a: 255,
                                 };
-                                danmakw.add_danmaku_full(&dm.text, color, DanmakuMode::Scroll);
+                                player.add_live_danmaku_full(&dm.text, color, DanmakuMode::Scroll);
                             }
                         });
                     }
